@@ -28,11 +28,14 @@
     /* text keeps a theme flip so it holds WCAG AA at both ends */
     --text: #332e28;
     --muted: #5f574d;
+    /* one focus ring for the whole set: 2px accent, 3px gap */
+    --ring: #4a5ce0;
   }
 
   html[data-theme="dark"]{
     --text: #e9e7f5;
     --muted: #918ca0;
+    --ring: #b3bdff;
   }
 
   /* static fallbacks for browsers without color-mix() */
@@ -198,7 +201,7 @@
     display:grid;
     place-items:center;
     align-content:center;
-    gap:38px;
+    gap:40px;
     padding:24px;
   }
 
@@ -220,8 +223,11 @@
   .switch:focus-visible .track{
     box-shadow:
       var(--track-shadow),
-      0 0 0 2px rgba(255,255,255,.92),
-      0 0 0 5px rgba(122,142,255,.85);
+      0 0 0 3px rgba(255,255,255,.95),
+      0 0 0 5px var(--ring);
+  }
+  @media (hover:hover){
+    .switch:hover{transform:translateY(-1px)}
   }
   /* press: the track tightens a touch and its shadow pulls in; the thumb's own
      dip and stretch is driven in JS so it can follow the drag */
@@ -316,13 +322,14 @@
     display:flex;
     flex-direction:column;
     align-items:center;
-    gap:10px;
+    gap:12px;
     transition:color 600ms ease;
   }
   .mode{
     margin:0;
-    font-size:12px;
-    letter-spacing:.24em;
+    font-size:14px;
+    line-height:1.4;
+    letter-spacing:.18em;
     text-transform:uppercase;
     font-weight:600;
     color:var(--text);
@@ -330,15 +337,16 @@
   }
   .hint{
     margin:0;
-    font-size:11.5px;
-    letter-spacing:.06em;
+    font-size:14px;
+    line-height:1.45;
+    letter-spacing:.04em;
     color:var(--muted);
     transition:color 600ms ease;
   }
   .hint kbd{
     font:inherit;
-    padding:1px 5px;
-    border-radius:5px;
+    padding:2px 6px;
+    border-radius:6px;
     border:1px solid currentColor;
   }
 
@@ -972,4 +980,3 @@
 </script>
 </body>
 </html>
-
