@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dark Mode Toggle</title>
+<meta name="description" content="A 3D toggle switch that slides between light and dark, with pixel particles dissolving into sun and moon icons.">
+<style>
+  :root{
+    --track-w: 320px;
+    --track-h: 168px;
+    --pad: 10px;
+    --thumb: calc(var(--track-h) - var(--pad) * 2);
+    --travel: calc(var(--track-w) - var(--thumb) - var(--pad) * 2);
+    --ease-spring: cubic-bezier(.2, 1.18, .34, 1);
+    --dur: 720ms;
+  }
+
+  html[data-theme="light"]{
+    --bg-a:#efece6;
+    --bg-b:#d9d4cd;
+    --track-bg: linear-gradient(180deg,#faf8f5 0%, #eeeae4 100%);
+    --track-shadow:
+      inset 0 3px 7px rgba(96,82,64,.16),
+      inset 0 1px 0 rgba(255,255,255,.9),
+      inset 0 -2px 2px rgba(255,255,255,.95),
+      0 30px 55px -22px rgba(96,82,64,.45),
+      0 2px 0 rgba(255,255,255,.6);
+    --track-border: rgba(255,255,255,.4);
+    --thumb-bg: radial-gradient(105% 105% at 42% 38%, #fffdf9 0%, #fdf4e6 40%, #f8e2c0 74%, #f2d3a2 100%);
+    --thumb-shadow:
+      0 20px 34px -14px rgba(92,70,42,.55),
+      0 8px 12px -8px rgba(92,70,42,.35),
+      0 0 24px 4px rgba(255,166,52,.55),
+      0 0 64px 14px rgba(255,166,52,.32),
+      inset 0 1px 0 rgba(255,255,255,.85);
+    --rim: radial-gradient(110% 110% at 50% 50%, rgba(255,255,255,0) 55%, rgba(255,196,110,.28) 100%);
+    --ring-grad: conic-gradient(from 0deg, rgba(255,186,92,0) 0deg, rgba(255,190,96,0) 200deg, rgba(255,206,124,.55) 262deg, rgba(255,240,205,1) 310deg, rgba(255,206,124,.45) 352deg, rgba(255,186,92,0) 360deg);
+    --ring-glow: rgba(255,168,56,.7);
+    --icon:#2a2520;
+    --icon-glow: 0;
+    --aura: radial-gradient(closest-side, rgba(255,168,60,.42), rgba(255,168,60,0) 72%);
+    --text:#6f665c;
+    --text-strong:#332e28;
+    --dot:#f0a23c;
+  }
+
+  html[data-theme="dark"]{
+    --bg-a:#121218;
+    --bg-b:#050507;
+    --track-bg: linear-gradient(180deg,#1a1a21 0%, #0c0c10 100%);
+    --track-shadow:
+      inset 0 3px 9px rgba(0,0,0,.92),
+      inset 0 1px 0 rgba(255,255,255,.06),
+      inset 0 -1px 1px rgba(255,255,255,.04),
+      0 34px 60px -24px rgba(0,0,0,.95);
+    --track-border: rgba(255,255,255,.03);
+    --thumb-bg: radial-gradient(120% 120% at 50% 18%, rgba(108,106,140,.42) 0%, rgba(38,38,56,.9) 48%, rgba(13,13,20,.98) 100%);
+    --thumb-shadow:
+      0 22px 36px -16px rgba(0,0,0,.95),
+      0 0 30px 4px rgba(126,108,255,.4),
+      0 0 80px 14px rgba(112,96,255,.25),
+      inset 0 1px 0 rgba(255,255,255,.28);
+    --rim: linear-gradient(to top, rgba(180,172,255,.35) 0%, rgba(140,128,255,.12) 22%, rgba(120,106,255,0) 46%);
+    --ring-grad: conic-gradient(from 0deg, rgba(150,138,255,0) 0deg, rgba(166,156,255,0) 60deg, rgba(196,188,255,.45) 105deg, rgba(238,234,255,1) 150deg, rgba(200,192,255,.5) 200deg, rgba(150,138,255,0) 250deg, rgba(150,138,255,0) 360deg);
+    --ring-glow: rgba(136,120,255,.65);
+    --icon:#f4f3ff;
+    --icon-glow: 1;
+    --aura: radial-gradient(closest-side, rgba(120,104,255,.38), rgba(120,104,255,0) 72%);
+    --text:#8d889b;
+    --text-strong:#e9e7f5;
+    --dot:#8f7dff;
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+    background:#111;
+    color:var(--text-strong);
+    transition:color 600ms ease;
+  }
+
+  .backdrop{
+    position:fixed;
+    inset:0;
+    transition:opacity 720ms cubic-bezier(.4,0,.2,1);
+  }
+  .backdrop.light{background:radial-gradient(120% 120% at 50% 42%, var(--bg-a) 0%, var(--bg-b) 78%);}
+  .backdrop.dark{background:radial-gradient(120% 120% at 50% 42%, var(--bg-a) 0%, var(--bg-b) 78%);}
+  html[data-theme="light"] .backdrop.dark{opacity:0}
+  html[data-theme="dark"] .backdrop.light{opacity:0}
+
+  .aura{
+    position:fixed;
+    left:50%;
+    top:50%;
+    width:720px;
+    height:560px;
+    transform:translate(-50%,-50%);
+    background:var(--aura);
+    filter:blur(30px);
+    opacity:.9;
+    transition:background 700ms ease, opacity 700ms ease;
+    pointer-events:none;
+  }
+
+  .vignette{
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    background:radial-gradient(125% 115% at 50% 42%, rgba(0,0,0,0) 38%, rgba(0,0,0,.22) 100%);
+    transition:opacity 700ms ease;
+  }
+  html[data-theme="dark"] .vignette{
+    background:radial-gradient(125% 115% at 50% 42%, rgba(0,0,0,0) 26%, rgba(0,0,0,.6) 100%);
+  }
+
+  .grain{
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    opacity:.05;
+    mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>");
+    background-size:140px 140px;
+  }
+
+  main{
+    position:relative;
+    height:100%;
+    display:grid;
+    place-items:center;
+    align-content:center;
+    gap:38px;
+    padding:24px;
+  }
+
+  .switch{
+    position:relative;
+    display:block;
+    width:var(--track-w);
+    height:var(--track-h);
+    padding:0;
+    border:0;
+    background:none;
+    cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+    touch-action:none;
+    outline:none;
+  }
+  .switch:focus-visible .track{
+    box-shadow:var(--track-shadow), 0 0 0 3px rgba(120,140,255,.55);
+  }
+
+  .track{
+    position:absolute;
+    inset:0;
+    border-radius:calc(var(--track-h) / 2);
+    background:var(--track-bg);
+    box-shadow:var(--track-shadow);
+    border:1px solid var(--track-border);
+    transition:background 240ms ease, box-shadow 240ms ease, border-color 240ms ease;
+    overflow:hidden;
+  }
+
+  .thumb{
+    position:absolute;
+    top:var(--pad);
+    left:var(--pad);
+    width:var(--thumb);
+    height:var(--thumb);
+    border-radius:calc(var(--thumb) * .27);
+    background:var(--thumb-bg);
+    box-shadow:var(--thumb-shadow);
+    transition:
+      transform var(--dur) var(--ease-spring),
+      background 240ms ease,
+      box-shadow 240ms ease;
+    will-change:transform;
+    display:grid;
+    place-items:center;
+    transform:translateX(0);
+  }
+  .switch[data-dark="false"] .thumb{transform:translateX(var(--travel))}
+
+  .thumb::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    background:var(--rim);
+    transition:background 240ms ease;
+    pointer-events:none;
+  }
+  .ring{
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    padding:1.6px;
+    background:var(--ring-grad);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite:exclude;
+    filter:drop-shadow(0 0 3px var(--ring-glow));
+    transition:background 240ms ease, filter 240ms ease;
+    pointer-events:none;
+    z-index:3;
+  }
+  .thumb::before{
+    content:"";
+    position:absolute;
+    inset:1px;
+    border-radius:inherit;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);
+    opacity:.5;
+    pointer-events:none;
+    transition:box-shadow 700ms ease, opacity 700ms ease;
+  }
+  html[data-theme="dark"] .thumb::before{
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(255,255,255,.08);
+  }
+
+  .switch.dragging .thumb{transition:background 700ms ease, box-shadow 700ms ease;}
+  .switch.pressed .thumb{filter:brightness(1.02)}
+
+  canvas.icon{
+    position:relative;
+    z-index:2;
+    display:block;
+    width:92px;
+    height:92px;
+    pointer-events:none;
+  }
+
+  .caption{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:10px;
+    transition:color 600ms ease;
+  }
+  .mode{
+    margin:0;
+    font-size:12px;
+    letter-spacing:.24em;
+    opacity:.75;
+    text-transform:uppercase;
+    font-weight:600;
+    color:var(--text-strong);
+    transition:color 600ms ease;
+  }
+  .hint{
+    margin:0;
+    font-size:11.5px;
+    opacity:.7;
+    letter-spacing:.06em;
+    color:var(--text);
+    opacity:.85;
+    transition:color 600ms ease;
+  }
+  .hint kbd{
+    font:inherit;
+    padding:1px 5px;
+    border-radius:5px;
+    border:1px solid currentColor;
+    opacity:.75;
+  }
+
+  @media (max-width:520px){
+    :root{--track-w:268px; --track-h:140px; --pad:8px}
+    canvas.icon{width:74px;height:74px}
+    .aura{width:380px;height:300px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    :root{--dur:1ms}
+  }
+</style>
+</head>
+<body>
+  <div class="backdrop light" aria-hidden="true"></div>
+  <div class="backdrop dark" aria-hidden="true"></div>
+  <div class="aura" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <main>
+    <button class="switch" id="switch" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+      <span class="track">
+        <span class="thumb">
+          <canvas class="icon" id="icon"></canvas>
+          <span class="ring"></span>
+        </span>
+      </span>
+    </button>
+
+    <div class="caption">
+      <p class="mode" id="mode">Light mode</p>
+      <p class="hint">Click, or drag the switch &middot; <kbd>Space</kbd></p>
+    </div>
+  </main>
+
+<script>
+(() => {
+  const N = 13;                 // pixel grid per side
+  const root = document.documentElement;
+  const sw = document.getElementById('switch');
+  const thumb = sw.querySelector('.thumb');
+  const canvas = document.getElementById('icon');
+  const ctx = canvas.getContext('2d');
+  const modeLabel = document.getElementById('mode');
+
+  let dark = false;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let cell = 0, size = 0;
+  let raf = 0;
+
+  /* ---------- pixel patterns ---------- */
+
+  const idx = (x, y) => y * N + x;
+
+  function fromArt(rows) {
+    const p = new Uint8Array(N * N);
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        if (rows[y] && rows[y][x] === '#') p[idx(x, y)] = 1;
+      }
+    }
+    return p;
+  }
+
+  const SUN_ART = [
+    '.............',
+    '......#......',
+    '.............',
+    '...#.###.#...',
+    '....#####....',
+    '...#######...',
+    '.#.#######.#.',
+    '...#######...',
+    '....#####....',
+    '...#.###.#...',
+    '.............',
+    '......#......',
+    '.............'
+  ];
+
+  const MOON_ART = [
+    '.............',
+    '..........#..',
+    '......###....',
+    '....###...#..',
+    '..####.......',
+    '..####.......',
+    '..####.......',
+    '..####.......',
+    '..######.....',
+    '....######...',
+    '....########.',
+    '......######.',
+    '.............'
+  ];
+
+  function sunPattern() { return fromArt(SUN_ART); }
+
+  function moonPattern() {
+    const p = new Uint8Array(N * N);
+    const c = (N - 1) / 2;
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const outer = Math.hypot(x - 5.8, y - 6.3) <= 5.4;
+        const bite = Math.hypot(x - 9.0, y - 5.2) <= 4.8;
+        if (outer && !bite) p[idx(x, y)] = 1;
+      }
+    }
+    p[idx(10, 1)] = 1;
+    p[idx(11, 3)] = 1;
+    return p;
+  }
+
+  const SUN = sunPattern();
+  const MOON = moonPattern();
+
+  /* ---------- particles ---------- */
+
+  const particles = [];
+  for (let i = 0; i < N * N; i++) {
+    particles.push({ x: i % N, y: (i / N) | 0, a: 0, fx: 0, fy: 0, fa: 0, tx: 0, ty: 0, ta: 0, delay: 0 });
+  }
+
+  let animStart = 0;
+  const DUR = 900;
+
+  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+  function morph(pattern, instant) {
+    const now = performance.now();
+    const c = (N - 1) / 2;
+    for (let i = 0; i < N * N; i++) {
+      const p = particles[i];
+      const cx = i % N, cy = (i / N) | 0;
+      const on = !!pattern[i];
+      p.fx = p.x; p.fy = p.y; p.fa = p.a;
+      if (on) {
+        p.tx = cx; p.ty = cy; p.ta = 1;
+        if (p.a < 0.04) {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 2.4 + Math.random() * 2.8;
+          p.fx = c + Math.cos(ang) * rad;
+          p.fy = c + Math.sin(ang) * rad;
+          p.fa = 0;
+        }
+        p.delay = Math.hypot(cx - c, cy - c) * 0.016 + Math.random() * 0.08;
+      } else {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 2.6 + Math.random() * 3.4;
+        p.tx = c + Math.cos(ang) * rad;
+        p.ty = c + Math.sin(ang) * rad;
+        p.ta = 0;
+        p.delay = Math.random() * 0.07;
+      }
+      if (instant) { p.x = p.tx; p.y = p.ty; p.a = p.ta; }
+    }
+    animStart = now;
+    if (!instant) startLoop();
+  }
+
+  function startLoop() {
+    if (raf) return;
+    const tick = () => {
+      const t = (performance.now() - animStart) / DUR;
+      draw(t);
+      if (t < 1.05) raf = requestAnimationFrame(tick);
+      else { raf = 0; draw(1); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  function draw(t) {
+    const iconColor = getComputedStyle(root).getPropertyValue('--icon').trim() || '#222';
+    const glow = parseFloat(getComputedStyle(root).getPropertyValue('--icon-glow')) || 0;
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = iconColor;
+    const r = cell * 0.1;
+    for (let i = 0; i < N * N; i++) {
+      const p = particles[i];
+      let k = (t - p.delay) / (1 - p.delay);
+      k = k < 0 ? 0 : k > 1 ? 1 : k;
+      const e = easeOutCubic(k);
+      const x = (p.fx + (p.tx - p.fx) * e + 0.5) * cell;
+      const y = (p.fy + (p.ty - p.fy) * e + 0.5) * cell;
+      const a = p.fa + (p.ta - p.fa) * e;
+      if (a <= 0.02) continue;
+      ctx.globalAlpha = a;
+      if (glow > 0) { ctx.shadowColor = 'rgba(190,186,255,' + (0.55 * a) + ')'; ctx.shadowBlur = cell * 1.1; }
+      else { ctx.shadowBlur = 0; }
+      roundRect(x - cell * 0.4, y - cell * 0.4, cell * 0.8, cell * 0.8, r);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(x, y, w, h, r); return; }
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  /* ---------- sizing ---------- */
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = thumb.getBoundingClientRect();
+    size = Math.round(rect.width * 0.62);
+    cell = size / N;
+    canvas.style.width = size + 'px';
+    canvas.style.height = size + 'px';
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw(1);
+  }
+
+  /* ---------- state ---------- */
+
+  function setMode(next, opts = {}) {
+    const animate = opts.animate !== false;
+    dark = next;
+    sw.dataset.dark = String(dark);
+    sw.setAttribute('aria-checked', String(dark));
+    root.dataset.theme = dark ? 'dark' : 'light';
+    modeLabel.textContent = dark ? 'Dark mode' : 'Light mode';
+    morph(dark ? MOON : SUN, !animate);
+  }
+
+  /* ---------- drag ---------- */
+
+  const travel = () => {
+    const cs = getComputedStyle(root);
+    const w = parseFloat(cs.getPropertyValue('--track-w'));
+    const h = parseFloat(cs.getPropertyValue('--track-h'));
+    const pad = parseFloat(cs.getPropertyValue('--pad'));
+    return w - (h - pad * 2) - pad * 2;
+  };
+
+  let drag = null;
+
+  sw.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    sw.setPointerCapture(e.pointerId);
+    const t = travel();
+    drag = {
+      id: e.pointerId,
+      startX: e.clientX,
+      base: dark ? 0 : t,
+      moved: 0,
+      offset: dark ? 0 : t,
+      crossed: false,
+    };
+    sw.classList.add('dragging', 'pressed');
+    thumb.style.transition = 'none';
+  });
+
+  sw.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const t = travel();
+    const dx = e.clientX - drag.startX;
+    drag.moved = Math.max(drag.moved, Math.abs(dx));
+    let off = drag.base + dx;
+    // rubber band beyond the ends
+    if (off < 0) off = off * 0.28;
+    if (off > t) off = t + (off - t) * 0.28;
+    drag.offset = off;
+    thumb.style.transform = 'translateX(' + off + 'px)';
+    const past = off > t / 2;
+    if (past !== dark && !drag.crossed) {
+      drag.crossed = true;
+      setMode(past, { animate: true });
+    }
+  });
+
+  const endDrag = (e) => {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    const t = travel();
+    const snapDark = drag.offset < t / 2;
+    const wasDrag = drag.moved > 6;
+    drag = null;
+    sw.classList.remove('dragging', 'pressed');
+    thumb.style.transition = '';
+    thumb.style.transform = '';
+    if (!wasDrag) {
+      setMode(!dark, { animate: true });
+    } else {
+      setMode(snapDark, { animate: true });
+    }
+  };
+
+  sw.addEventListener('pointerup', endDrag);
+  sw.addEventListener('pointercancel', endDrag);
+  sw.addEventListener('lostpointercapture', endDrag);
+
+  sw.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setMode(!dark); }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); setMode(true); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); setMode(false); }
+  });
+
+  /* ---------- boot ---------- */
+
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setMode(prefersDark, { animate: false });
+  window.addEventListener('resize', resize);
+  requestAnimationFrame(() => { resize(); });
+  window.addEventListener('load', resize);
+})();
+</script>
+</body>
+</html>
