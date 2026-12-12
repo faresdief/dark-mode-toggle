@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Dark Mode Toggle</title>
+<meta name="description" content="A 3D toggle switch that slides between light and dark, with pixel particles dissolving into sun and moon icons.">
+<style>
+  :root{
+    --track-w: 320px;
+    --track-h: 168px;
+    --pad: 10px;
+    --thumb: calc(var(--track-h) - var(--pad) * 2);
+    --travel: calc(var(--track-w) - var(--thumb) - var(--pad) * 2);
+    --p: 0;
+
+    /* mode endpoints, defined once here and blended with --p */
+    --aura-l: radial-gradient(closest-side, rgba(255,168,60,.42), rgba(255,168,60,0) 72%);
+    --aura-d: radial-gradient(closest-side, rgba(120,104,255,.38), rgba(120,104,255,0) 72%);
+    --icon-l: #2a2520;
+    --icon-d: #f4f3ff;
+    --glow-l: 255,168,56;
+    --glow-d: 136,120,255;
+
+    /* text keeps a theme flip so it holds WCAG AA at both ends */
+    --text: #332e28;
+    --muted: #5f574d;
+  }
+
+  html[data-theme="dark"]{
+    --text: #e9e7f5;
+    --muted: #918ca0;
+  }
+
+  /* static fallbacks for browsers without color-mix() */
+  :root{
+    --track-bg: linear-gradient(180deg, #faf8f5 0%, #eeeae4 100%);
+    --track-shadow:
+      inset 0 3px 8px rgba(96,82,64,.16),
+      inset 0 1px 0 rgba(255,255,255,.9),
+      inset 0 -2px 2px rgba(255,255,255,.95),
+      0 30px 55px -22px rgba(96,82,64,.45),
+      0 2px 0 rgba(255,255,255,.6);
+    --track-border: rgba(255,255,255,.4);
+    --thumb-bg: radial-gradient(105% 105% at 42% 38%, #fffdf9 0%, #fdf4e6 42%, #f8e2c0 74%, #f2d3a2 100%);
+    --thumb-shadow:
+      0 20px 34px -14px rgba(92,70,42,.55),
+      0 8px 12px -8px rgba(92,70,42,.35),
+      0 0 24px 4px rgba(255,166,52,.55),
+      0 0 64px 14px rgba(255,166,52,.32),
+      inset 0 1px 0 rgba(255,255,255,.85);
+    --rim: radial-gradient(110% 110% at 50% 50%, rgba(255,255,255,0) 52%, rgba(255,196,110,.3) 100%);
+    --ring-grad: conic-gradient(from 0deg,
+      rgba(255,186,92,0) 0deg,
+      rgba(255,186,92,0) 120deg,
+      rgba(255,206,124,.45) 210deg,
+      rgba(255,240,205,1) 285deg,
+      rgba(255,206,124,.45) 335deg,
+      rgba(255,186,92,0) 360deg);
+    --ring-glow: rgba(255,168,56,.7);
+  }
+  html[data-theme="dark"]{
+    --track-bg: linear-gradient(180deg, #1a1a21 0%, #0c0c10 100%);
+    --track-shadow:
+      inset 0 3px 8px rgba(0,0,0,.92),
+      inset 0 1px 0 rgba(255,255,255,.06),
+      inset 0 -2px 2px rgba(255,255,255,.04),
+      0 30px 55px -22px rgba(0,0,0,.95),
+      0 2px 0 rgba(255,255,255,0);
+    --track-border: rgba(255,255,255,.03);
+    --thumb-bg: radial-gradient(105% 105% at 42% 38%, rgba(108,106,140,.55) 0%, rgba(38,38,56,.94) 42%, rgba(13,13,20,.98) 74%, rgba(13,13,20,.98) 100%);
+    --thumb-shadow:
+      0 20px 34px -14px rgba(0,0,0,.95),
+      0 8px 12px -8px rgba(0,0,0,0),
+      0 0 24px 4px rgba(126,108,255,.42),
+      0 0 64px 14px rgba(112,96,255,.26),
+      inset 0 1px 0 rgba(255,255,255,.28);
+    --rim: radial-gradient(110% 110% at 50% 50%, rgba(255,255,255,0) 52%, rgba(180,172,255,.36) 100%);
+    --ring-grad: conic-gradient(from 0deg,
+      rgba(150,138,255,0) 0deg,
+      rgba(166,156,255,.35) 120deg,
+      rgba(238,234,255,1) 210deg,
+      rgba(196,188,255,.5) 285deg,
+      rgba(150,138,255,0) 335deg,
+      rgba(150,138,255,0) 360deg);
+    --ring-glow: rgba(136,120,255,.65);
+  }
+
+  /* continuous light<->dark mix, driven by --p (0..1) */
+  @supports (color: color-mix(in srgb, #fff, #000)){
+    :root, html[data-theme="light"], html[data-theme="dark"]{
+      --track-bg: linear-gradient(180deg,
+        color-mix(in srgb, #faf8f5, #1a1a21 calc(var(--p) * 100%)) 0%,
+        color-mix(in srgb, #eeeae4, #0c0c10 calc(var(--p) * 100%)) 100%);
+      --track-shadow:
+        inset 0 3px 8px color-mix(in srgb, rgba(96,82,64,.16), rgba(0,0,0,.92) calc(var(--p) * 100%)),
+        inset 0 1px 0 color-mix(in srgb, rgba(255,255,255,.9), rgba(255,255,255,.06) calc(var(--p) * 100%)),
+        inset 0 -2px 2px color-mix(in srgb, rgba(255,255,255,.95), rgba(255,255,255,.04) calc(var(--p) * 100%)),
+        0 30px 55px -22px color-mix(in srgb, rgba(96,82,64,.45), rgba(0,0,0,.95) calc(var(--p) * 100%)),
+        0 2px 0 color-mix(in srgb, rgba(255,255,255,.6), rgba(255,255,255,0) calc(var(--p) * 100%));
+      --track-border: color-mix(in srgb, rgba(255,255,255,.4), rgba(255,255,255,.03) calc(var(--p) * 100%));
+      --thumb-bg: radial-gradient(105% 105% at 42% 38%,
+        color-mix(in srgb, #fffdf9, rgba(108,106,140,.55) calc(var(--p) * 100%)) 0%,
+        color-mix(in srgb, #fdf4e6, rgba(38,38,56,.94) calc(var(--p) * 100%)) 42%,
+        color-mix(in srgb, #f8e2c0, rgba(13,13,20,.98) calc(var(--p) * 100%)) 74%,
+        color-mix(in srgb, #f2d3a2, rgba(13,13,20,.98) calc(var(--p) * 100%)) 100%);
+      --thumb-shadow:
+        0 20px 34px -14px color-mix(in srgb, rgba(92,70,42,.55), rgba(0,0,0,.95) calc(var(--p) * 100%)),
+        0 8px 12px -8px color-mix(in srgb, rgba(92,70,42,.35), rgba(0,0,0,0) calc(var(--p) * 100%)),
+        0 0 24px 4px color-mix(in srgb, rgba(255,166,52,.55), rgba(126,108,255,.42) calc(var(--p) * 100%)),
+        0 0 64px 14px color-mix(in srgb, rgba(255,166,52,.32), rgba(112,96,255,.26) calc(var(--p) * 100%)),
+        inset 0 1px 0 color-mix(in srgb, rgba(255,255,255,.85), rgba(255,255,255,.28) calc(var(--p) * 100%));
+      --rim: radial-gradient(110% 110% at 50% 50%, rgba(255,255,255,0) 52%,
+        color-mix(in srgb, rgba(255,196,110,.3), rgba(180,172,255,.36) calc(var(--p) * 100%)) 100%);
+      --ring-grad: conic-gradient(from 0deg,
+        color-mix(in srgb, rgba(255,186,92,0), rgba(150,138,255,0) calc(var(--p) * 100%)) 0deg,
+        color-mix(in srgb, rgba(255,186,92,0), rgba(166,156,255,.35) calc(var(--p) * 100%)) 120deg,
+        color-mix(in srgb, rgba(255,206,124,.45), rgba(238,234,255,1) calc(var(--p) * 100%)) 210deg,
+        color-mix(in srgb, rgba(255,240,205,1), rgba(196,188,255,.5) calc(var(--p) * 100%)) 285deg,
+        color-mix(in srgb, rgba(255,206,124,.45), rgba(150,138,255,0) calc(var(--p) * 100%)) 335deg,
+        color-mix(in srgb, rgba(255,186,92,0), rgba(150,138,255,0) calc(var(--p) * 100%)) 360deg);
+      --ring-glow: color-mix(in srgb, rgba(255,168,56,.7), rgba(136,120,255,.65) calc(var(--p) * 100%));
+    }
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+    background:#111;
+    color:var(--text);
+    transition:color 600ms ease;
+  }
+
+  .backdrop{
+    position:fixed;
+    inset:0;
+  }
+  .backdrop.light{background:radial-gradient(120% 120% at 50% 42%, #efece6 0%, #d9d4cd 78%);opacity:1}
+  .backdrop.dark{background:radial-gradient(120% 120% at 50% 42%, #121218 0%, #050507 78%);opacity:var(--p)}
+
+  .aura{
+    position:fixed;
+    left:50%;
+    top:50%;
+    width:720px;
+    height:560px;
+    transform:translate(-50%,-50%);
+    filter:blur(12px);
+    pointer-events:none;
+  }
+  .aura.lt{background:var(--aura-l);opacity:calc(.9 * (1 - var(--p)))}
+  .aura.dk{background:var(--aura-d);opacity:calc(.9 * var(--p))}
+
+  .vignette{
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    background:radial-gradient(125% 115% at 50% 42%, rgba(0,0,0,0) 38%, rgba(0,0,0,.22) 100%);
+    transition:opacity 700ms ease;
+  }
+  html[data-theme="dark"] .vignette{
+    background:radial-gradient(125% 115% at 50% 42%, rgba(0,0,0,0) 26%, rgba(0,0,0,.6) 100%);
+  }
+
+  .grain{
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    opacity:.028;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>");
+    background-size:140px 140px;
+  }
+
+  main{
+    position:relative;
+    height:100%;
+    display:grid;
+    place-items:center;
+    align-content:center;
+    gap:38px;
+    padding:24px;
+  }
+
+  .switch{
+    position:relative;
+    display:block;
+    width:var(--track-w);
+    height:var(--track-h);
+    padding:0;
+    border:0;
+    background:none;
+    cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+    touch-action:none;
+    outline:none;
+  }
+  .switch:focus-visible .track{
+    box-shadow:var(--track-shadow), 0 0 0 3px rgba(120,140,255,.55);
+  }
+
+  .track{
+    position:absolute;
+    inset:0;
+    border-radius:calc(var(--track-h) / 2);
+    background:var(--track-bg);
+    box-shadow:var(--track-shadow);
+    border:1px solid var(--track-border);
+    transition:background 240ms ease, box-shadow 240ms ease, border-color 240ms ease;
+    overflow:hidden;
+  }
+
+  .thumb{
+    position:absolute;
+    top:var(--pad);
+    left:var(--pad);
+    width:var(--thumb);
+    height:var(--thumb);
+    border-radius:calc(var(--thumb) * .27);
+    background:var(--thumb-bg);
+    box-shadow:var(--thumb-shadow);
+    transition: background 240ms ease, box-shadow 240ms ease;
+    will-change:transform;
+    display:grid;
+    place-items:center;
+    transform:translateX(calc(var(--travel) * (1 - var(--p))));
+  }
+
+  .thumb::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    background:var(--rim);
+    transition:background 240ms ease;
+    pointer-events:none;
+  }
+  .ring{
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    padding:1.6px;
+    background:var(--ring-grad);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite:exclude;
+    filter:drop-shadow(0 0 3px var(--ring-glow));
+    transition:background 240ms ease, filter 240ms ease;
+    pointer-events:none;
+    z-index:3;
+  }
+  .thumb::before{
+    content:"";
+    position:absolute;
+    inset:1px;
+    border-radius:inherit;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);
+    opacity:.5;
+    pointer-events:none;
+    transition:box-shadow 700ms ease, opacity 700ms ease;
+  }
+  html[data-theme="dark"] .thumb::before{
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(255,255,255,.08);
+  }
+
+  /* the drag itself repaints every frame, so drop the eased colour transitions while it runs */
+  .switch.dragging .thumb,
+  .switch.dragging .thumb::after,
+  .switch.dragging .ring,
+  .switch.dragging .track{transition:none}
+  .switch.pressed .thumb{filter:brightness(1.02)}
+
+  canvas.icon{
+    position:relative;
+    z-index:2;
+    display:block;
+    width:92px;
+    height:92px;
+    pointer-events:none;
+  }
+
+  .caption{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:10px;
+    transition:color 600ms ease;
+  }
+  .mode{
+    margin:0;
+    font-size:12px;
+    letter-spacing:.24em;
+    text-transform:uppercase;
+    font-weight:600;
+    color:var(--text);
+    transition:color 600ms ease;
+  }
+  .hint{
+    margin:0;
+    font-size:11.5px;
+    letter-spacing:.06em;
+    color:var(--muted);
+    transition:color 600ms ease;
+  }
+  .hint kbd{
+    font:inherit;
+    padding:1px 5px;
+    border-radius:5px;
+    border:1px solid currentColor;
+  }
+
+  @media (max-width:520px){
+    :root{--track-w:268px; --track-h:140px; --pad:8px}
+    canvas.icon{width:74px;height:74px}
+    .aura{width:380px;height:300px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{
+      transition:none !important;
+      animation:none !important;
+    }
+  }
+</style>
+<script>
+/* set the theme and the blend position before the first paint */
+(function(){
+  try{
+    var saved = localStorage.getItem('dark-mode-toggle');
+    var dark = saved === 'dark' || (saved !== 'light' &&
+      !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches));
+    var root = document.documentElement;
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    root.style.setProperty('--p', dark ? '1' : '0');
+  }catch(e){}
+})();
+</script>
+</head>
+<body>
+  <div class="backdrop light" aria-hidden="true"></div>
+  <div class="backdrop dark" aria-hidden="true"></div>
+  <div class="aura lt" aria-hidden="true"></div>
+  <div class="aura dk" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <main>
+    <button class="switch" id="switch" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+      <span class="track">
+        <span class="thumb">
+          <canvas class="icon" id="icon"></canvas>
+          <span class="ring"></span>
+        </span>
+      </span>
+    </button>
+
+    <div class="caption">
+      <p class="mode" id="mode">Light mode</p>
+      <p class="hint">Click, or drag the switch &middot; <kbd>Space</kbd></p>
+    </div>
+  </main>
+
+<script>
+(() => {
+  const N = 13;                 // pixel grid per side
+  const STORE_KEY = 'dark-mode-toggle';
+  const root = document.documentElement;
+  const sw = document.getElementById('switch');
+  const thumb = sw.querySelector('.thumb');
+  const canvas = document.getElementById('icon');
+  const ctx = canvas.getContext('2d');
+  const glowCanvas = document.createElement('canvas');
+  const gctx = glowCanvas.getContext('2d');
+  const modeLabel = document.getElementById('mode');
+
+  const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let cell = 0, size = 0, travelPx = 0;
+
+  /* ---------- colours: read once, mixed in JS (no getComputedStyle per frame) ---------- */
+
+  const cs0 = getComputedStyle(root);
+  const hex = (s) => {
+    const v = s.trim().replace('#', '');
+    const n = parseInt(v.length === 3 ? v.replace(/./g, '$&$&') : v, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  const ICON_L = hex(cs0.getPropertyValue('--icon-l') || '#2a2520');
+  const ICON_D = hex(cs0.getPropertyValue('--icon-d') || '#f4f3ff');
+  const GLOW_L = (cs0.getPropertyValue('--glow-l') || '255,168,56').split(',').map(Number);
+  const GLOW_D = (cs0.getPropertyValue('--glow-d') || '136,120,255').split(',').map(Number);
+
+  const mix = (a, b, t) => 'rgb(' +
+    Math.round(a[0] + (b[0] - a[0]) * t) + ',' +
+    Math.round(a[1] + (b[1] - a[1]) * t) + ',' +
+    Math.round(a[2] + (b[2] - a[2]) * t) + ')';
+
+  /* ---------- pixel patterns ---------- */
+
+  const idx = (x, y) => y * N + x;
+
+  function fromArt(rows) {
+    const p = new Uint8Array(N * N);
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        if (rows[y] && rows[y][x] === '#') p[idx(x, y)] = 1;
+      }
+    }
+    return p;
+  }
+
+  const SUN_ART = [
+    '.............',
+    '......#......',
+    '.............',
+    '...#.###.#...',
+    '....#####....',
+    '...#######...',
+    '.#.#######.#.',
+    '...#######...',
+    '....#####....',
+    '...#.###.#...',
+    '.............',
+    '......#......',
+    '.............'
+  ];
+
+  function sunPattern() { return fromArt(SUN_ART); }
+
+  function moonPattern() {
+    const p = new Uint8Array(N * N);
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const outer = Math.hypot(x - 5.8, y - 6.3) <= 5.4;
+        const bite = Math.hypot(x - 9.0, y - 5.2) <= 4.8;
+        if (outer && !bite) p[idx(x, y)] = 1;
+      }
+    }
+    p[idx(10, 1)] = 1;
+    p[idx(11, 3)] = 1;
+    return p;
+  }
+
+  const SUN = sunPattern();
+  const MOON = moonPattern();
+
+  /* ---------- scatter targets ---------- */
+
+  const SCATTER = [];
+  for (let i = 0; i < N * N; i++) {
+    const cx = i % N, cy = (i / N) | 0;
+    const ang = (i * 2.399963) % (Math.PI * 2);
+    const rad = 1.6 + ((i * 7) % 11) / 11 * 4.2;
+    SCATTER.push({ x: cx + Math.cos(ang) * rad, y: cy + Math.sin(ang) * rad });
+  }
+
+  let dark = null;        // last theme actually painted
+  let p = 0;              // 0 = light, 1 = dark, continuous
+  let pTarget = 0;
+  let animating = false, rafId = 0, lastT = 0;
+  let pxOverride = null;
+
+  const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+  const smoothstep = (e0, e1, v) => {
+    const t = clamp01((v - e0) / (e1 - e0));
+    return t * t * (3 - 2 * t);
+  };
+  const rgbOf = c => 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+
+  const SUN_COLOR = rgbOf(ICON_L);   // the sun keeps the light-mode ink while it dissolves
+  const MOON_COLOR = rgbOf(ICON_D);  // the moon forms in the dark-mode ink
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    if (c.roundRect) { c.roundRect(x, y, w, h, r); return; }
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  /* positions of every live pixel for the current blend position,
+     grouped by which ink it is drawn in */
+  function points() {
+    const sun = [], moon = [], core = [];
+    for (let i = 0; i < N * N; i++) {
+      const cx = i % N, cy = (i / N) | 0;
+      const isSun = !!SUN[i], isMoon = !!MOON[i];
+      if (!isSun && !isMoon) continue;
+      let x, y, a, bucket;
+      if (isSun && isMoon) {
+        x = cx; y = cy; a = 1; bucket = core;
+      } else if (isSun) {
+        const k = easeOutCubic(clamp01(p / 0.55));
+        x = lerp(cx, SCATTER[i].x, k); y = lerp(cy, SCATTER[i].y, k); a = 1 - k; bucket = sun;
+      } else {
+        const k = easeOutCubic(clamp01((p - 0.45) / 0.55));
+        x = lerp(SCATTER[i].x, cx, k); y = lerp(SCATTER[i].y, cy, k); a = k; bucket = moon;
+      }
+      if (a <= 0.02) continue;
+      bucket.push((x + 0.5) * cell, (y + 0.5) * cell, a);
+    }
+    return [sun, moon, core];
+  }
+
+  function paint() {
+    const [sun, moon, core] = points();
+    const r = cell * 0.1;
+
+    // the few pixels both icons share stay put; their ink crosses over once the thumb
+    // has gone dark, so the core never sits at the same brightness as the thumb
+    const coreColor = mix(ICON_L, ICON_D, smoothstep(0.55, 0.75, p));
+
+    ctx.clearRect(0, 0, size, size);
+    const groups = [[sun, SUN_COLOR], [moon, MOON_COLOR], [core, coreColor]];
+    for (const [pts, color] of groups) {
+      if (!pts.length) continue;
+      ctx.fillStyle = color;
+      for (let i = 0; i < pts.length; i += 3) {
+        ctx.globalAlpha = pts[i + 2];
+        roundRect(ctx, pts[i] - cell * 0.4, pts[i + 1] - cell * 0.4, cell * 0.8, cell * 0.8, r);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // glow: one blurred composite of the same pixels, instead of a shadowBlur per pixel.
+    // the halo colour runs the whole way from amber to violet and eases off mid-drag
+    const ga = 0.62 * p * (0.5 + 0.5 * Math.abs(2 * p - 1));
+    if (ga > 0.01) {
+      gctx.clearRect(0, 0, size, size);
+      gctx.fillStyle = mix(GLOW_L, GLOW_D, p);
+      for (const pts of [sun, moon, core]) {
+        for (let i = 0; i < pts.length; i += 3) {
+          gctx.globalAlpha = pts[i + 2];
+          roundRect(gctx, pts[i] - cell * 0.4, pts[i + 1] - cell * 0.4, cell * 0.8, cell * 0.8, r);
+          gctx.fill();
+        }
+      }
+      gctx.globalAlpha = 1;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = ga;
+      ctx.filter = 'blur(' + (cell * 1.1).toFixed(2) + 'px)';
+      ctx.drawImage(glowCanvas, 0, 0, size, size);
+      ctx.restore();
+    }
+  }
+
+  function render() {
+    root.style.setProperty('--p', p.toFixed(4));
+    thumb.style.transform = pxOverride === null ? '' : 'translateX(' + pxOverride.toFixed(2) + 'px)';
+    const isDark = p > 0.5;
+    if (isDark !== dark) {
+      dark = isDark;
+      root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      sw.setAttribute('aria-checked', String(isDark));
+      modeLabel.textContent = isDark ? 'Dark mode' : 'Light mode';
+    }
+    paint();
+  }
+
+  /* one animation loop for the whole page: retargeting never starts a second one */
+  function loop(now) {
+    rafId = 0;
+    if (!animating) return;
+    const dt = Math.min(48, now - lastT) || 16;
+    lastT = now;
+    const k = 1 - Math.pow(0.0006, dt / 1000);
+    p += (pTarget - p) * k;
+    if (Math.abs(pTarget - p) < 0.0015) { p = pTarget; animating = false; render(); return; }
+    render();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function animateTo(target, instant) {
+    pTarget = target;
+    if (instant || reduced) { animating = false; p = target; render(); return; }
+    if (!animating) { animating = true; lastT = performance.now(); }
+    if (!rafId) rafId = requestAnimationFrame(loop);
+  }
+
+  function persist(v) {
+    try { localStorage.setItem(STORE_KEY, v > 0.5 ? 'dark' : 'light'); } catch (e) {}
+  }
+
+  /* ---------- sizing ---------- */
+
+  function readTravel() {
+    const cs = getComputedStyle(root);
+    const w = parseFloat(cs.getPropertyValue('--track-w'));
+    const h = parseFloat(cs.getPropertyValue('--track-h'));
+    const pad = parseFloat(cs.getPropertyValue('--pad'));
+    return w - (h - pad * 2) - pad * 2;
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = thumb.getBoundingClientRect();
+    size = Math.round(rect.width * 0.62);
+    cell = size / N;
+    [canvas, glowCanvas].forEach((c) => {
+      c.width = Math.round(size * dpr);
+      c.height = Math.round(size * dpr);
+    });
+    canvas.style.width = size + 'px';
+    canvas.style.height = size + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    travelPx = readTravel();
+    render();
+  }
+
+  /* ---------- drag ---------- */
+
+  let drag = null;
+
+  sw.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    sw.setPointerCapture(e.pointerId);
+    animating = false;          // take over from any running animation, same loop
+    pTarget = p;
+    const t = travelPx;
+    const base = (1 - p) * t;
+    drag = { id: e.pointerId, startX: e.clientX, base: base, moved: 0, offset: base };
+    sw.classList.add('dragging', 'pressed');
+  });
+
+  sw.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const t = travelPx;
+    const dx = e.clientX - drag.startX;
+    drag.moved = Math.max(drag.moved, Math.abs(dx));
+    let off = drag.base + dx;
+    // rubber band beyond the ends
+    if (off < 0) off = off * 0.28;
+    if (off > t) off = t + (off - t) * 0.28;
+    drag.offset = off;
+    pxOverride = off;
+    p = clamp01(1 - off / t);
+    pTarget = p;
+    render();
+  });
+
+  const endDrag = (e) => {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    const t = travelPx;
+    const snapDark = drag.offset < t / 2;
+    const wasDrag = drag.moved > 6;
+    drag = null;
+    pxOverride = null;
+    sw.classList.remove('dragging', 'pressed');
+    const target = wasDrag ? (snapDark ? 1 : 0) : ((p >= 0.5) ? 0 : 1);
+    persist(target);
+    animateTo(target);
+  };
+
+  sw.addEventListener('pointerup', endDrag);
+  sw.addEventListener('pointercancel', endDrag);
+  sw.addEventListener('lostpointercapture', endDrag);
+
+  sw.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      const target = p >= 0.5 ? 0 : 1;
+      persist(target);
+      animateTo(target);
+    }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); persist(0); animateTo(0); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); persist(1); animateTo(1); }
+  });
+
+  /* ---------- boot ---------- */
+
+  let initial = 0;
+  try {
+    const saved = localStorage.getItem(STORE_KEY);
+    if (saved === 'dark') initial = 1;
+    else if (saved === 'light') initial = 0;
+    else initial = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 1 : 0;
+  } catch (e) {
+    initial = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 1 : 0;
+  }
+
+  const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  if (mq) {
+    const onSystem = (ev) => {
+      let saved = null;
+      try { saved = localStorage.getItem(STORE_KEY); } catch (e) {}
+      if (!saved) animateTo(ev.matches ? 1 : 0);
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onSystem);
+    else if (mq.addListener) mq.addListener(onSystem);
+  }
+
+  window.addEventListener('resize', resize);
+  requestAnimationFrame(() => {
+    resize();
+    animateTo(initial, true);
+  });
+  window.addEventListener('load', resize);
+})();
+</script>
+</body>
+</html>
