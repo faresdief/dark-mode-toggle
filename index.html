@@ -366,6 +366,19 @@
     border:1px solid currentColor;
   }
 
+  /* a short confirmation that the press landed */
+  .toast{
+    position:fixed;left:50%;bottom:max(26px, env(safe-area-inset-bottom));
+    transform:translate(-50%,10px);
+    margin:0;padding:.55rem 1rem;border-radius:999px;
+    background:#141319;color:#f6f4ff;border:1px solid rgba(255,255,255,.16);
+    font-size:.95rem;font-weight:600;letter-spacing:.01em;white-space:nowrap;
+    box-shadow:0 16px 34px -18px rgba(0,0,0,.75);
+    opacity:0;pointer-events:none;z-index:40;
+    transition:opacity .18s ease, transform .18s ease;
+  }
+  html[data-theme="dark"] .toast{background:#f4f2ff;color:#16151d;border-color:rgba(0,0,0,.14)}
+  .toast[data-show="true"]{opacity:1;transform:translate(-50%,0)}
   /* ---------- depth: light leaves the switch and washes over the page ---------- */
   /* one flat gradient per layer, so the per-frame work is transform and opacity only */
   .sweep,.wave{
@@ -489,6 +502,8 @@
       <p class="mode" id="mode">Light mode</p>
       <p class="hint">Click, or drag the switch &middot; <kbd>Space</kbd></p>
     </div>
+
+    <p class="toast" id="mode-toast" role="status" aria-live="polite" aria-atomic="true" data-show="false"></p>
   </main>
 
 <script>
@@ -504,6 +519,15 @@
   const glowCanvas = document.createElement('canvas');
   const gctx = glowCanvas.getContext('2d');
   const modeLabel = document.getElementById('mode');
+  const toast = document.getElementById('mode-toast');
+  let toastTimer = 0;
+  function showToast(text) {
+    if (!toast) return;
+    toast.textContent = text;
+    toast.setAttribute('data-show', 'true');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.setAttribute('data-show', 'false'), 1100);
+  }
 
   const reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reduced = !!(reduceMQ && reduceMQ.matches);
@@ -782,10 +806,12 @@
 
     const isDark = pc > 0.5;
     if (isDark !== dark) {
+      const firstPaint = dark === null;
       dark = isDark;
       root.setAttribute('data-theme', isDark ? 'dark' : 'light');
       sw.setAttribute('aria-checked', String(isDark));
       modeLabel.textContent = isDark ? 'Dark mode' : 'Light mode';
+      if (!firstPaint) showToast(isDark ? 'وضع داكن · Dark mode' : 'وضع فاتح · Light mode');
     }
 
     // the halo pulses once each time the blend crosses the middle
