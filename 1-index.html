@@ -1,0 +1,1095 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Dark Mode Toggle</title>
+<meta name="description" content="A 3D toggle switch that slides between light and dark, with pixel particles dissolving into sun and moon icons.">
+<style>
+  :root{
+    --track-w: 320px;
+    --track-h: 168px;
+    --pad: 10px;
+    --thumb: calc(var(--track-h) - var(--pad) * 2);
+    --travel: calc(var(--track-w) - var(--thumb) - var(--pad) * 2);
+    --p: 0;
+    --mid: 0;
+    --lift: 0;
+
+    /* mode endpoints, defined once here and blended with --p */
+    --aura-l: radial-gradient(closest-side, rgba(255,168,60,.42), rgba(255,168,60,0) 72%);
+    --aura-d: radial-gradient(closest-side, rgba(120,104,255,.38), rgba(120,104,255,0) 72%);
+    --icon-l: #2a2520;
+    --icon-d: #f4f3ff;
+    --glow-l: 255,168,56;
+    --glow-d: 136,120,255;
+
+    /* text keeps a theme flip so it holds WCAG AA at both ends */
+    --text: #332e28;
+    --muted: #5f574d;
+    /* one focus ring for the whole set: 2px accent, 3px gap */
+    --ring: #4a5ce0;
+  }
+
+  html[data-theme="dark"]{
+    --text: #e9e7f5;
+    --muted: #918ca0;
+    --ring: #b3bdff;
+  }
+
+  /* static fallbacks for browsers without color-mix() */
+  :root{
+    --track-bg: linear-gradient(180deg, #faf8f5 0%, #eeeae4 100%);
+    --track-shadow:
+      inset 0 3px 8px rgba(96,82,64,.16),
+      inset 0 1px 0 rgba(255,255,255,.9),
+      inset 0 -2px 2px rgba(255,255,255,.95),
+      0 30px 55px -22px rgba(96,82,64,.45),
+      0 2px 0 rgba(255,255,255,.6);
+    --track-border: #7f6e5e;   /* solid: 3.7:1 on the light track, was rgba(255,255,255,.4) at 1.03:1 */
+    --thumb-bg: radial-gradient(105% 105% at 42% 38%, #fffdf9 0%, #fdf4e6 42%, #f8e2c0 74%, #f2d3a2 100%);
+    --thumb-shadow:
+      0 20px 34px -14px rgba(92,70,42,.55),
+      0 8px 12px -8px rgba(92,70,42,.35),
+      0 0 24px 4px rgba(255,166,52,.55),
+      0 0 64px 14px rgba(255,166,52,.32),
+      inset 0 1px 0 rgba(255,255,255,.85);
+    --rim: radial-gradient(110% 110% at 50% 50%, rgba(255,255,255,0) 52%, rgba(255,196,110,.3) 100%);
+    --ring-grad: conic-gradient(from 0deg,
+      rgba(255,186,92,0) 0deg,
+      rgba(255,186,92,0) 120deg,
+      rgba(255,206,124,.45) 210deg,
+      rgba(255,240,205,1) 285deg,
+      rgba(255,206,124,.45) 335deg,
+      rgba(255,186,92,0) 360deg);
+    --ring-glow: rgba(255,168,56,.7);
+    --vignette: radial-gradient(125% 115% at 50% 42%, rgba(0,0,0,0) 38%, rgba(0,0,0,.22) 100%);
+    --thumb-in-1: rgba(255,255,255,0);
+    --thumb-in-2: rgba(255,255,255,.22);
+  }
+  html[data-theme="dark"]{
+    --track-bg: linear-gradient(180deg, #1a1a21 0%, #0c0c10 100%);
+    --track-shadow:
+      inset 0 3px 8px rgba(0,0,0,.92),
+      inset 0 1px 0 rgba(255,255,255,.06),
+      inset 0 -2px 2px rgba(255,255,255,.04),
+      0 30px 55px -22px rgba(0,0,0,.95),
+      0 2px 0 rgba(255,255,255,0);
+    --track-border: #6b6b7b;   /* solid: 3.4:1 on the dark track */
+    --thumb-bg: radial-gradient(105% 105% at 42% 38%, rgba(108,106,140,.55) 0%, rgba(38,38,56,.94) 42%, rgba(13,13,20,.98) 74%, rgba(13,13,20,.98) 100%);
+    --thumb-shadow:
+      0 20px 34px -14px rgba(0,0,0,.95),
+      0 8px 12px -8px rgba(0,0,0,0),
+      0 0 24px 4px rgba(126,108,255,.42),
+      0 0 64px 14px rgba(112,96,255,.26),
+      inset 0 1px 0 rgba(255,255,255,.28);
+    --rim: radial-gradient(110% 110% at 50% 50%, rgba(255,255,255,0) 52%, rgba(180,172,255,.36) 100%);
+    --ring-grad: conic-gradient(from 0deg,
+      rgba(150,138,255,0) 0deg,
+      rgba(166,156,255,.35) 120deg,
+      rgba(238,234,255,1) 210deg,
+      rgba(196,188,255,.5) 285deg,
+      rgba(150,138,255,0) 335deg,
+      rgba(150,138,255,0) 360deg);
+    --ring-glow: rgba(136,120,255,.65);
+    --vignette: radial-gradient(125% 115% at 50% 42%, rgba(0,0,0,0) 26%, rgba(0,0,0,.6) 100%);
+    --thumb-in-1: rgba(255,255,255,.45);
+    --thumb-in-2: rgba(255,255,255,.08);
+  }
+
+  /* continuous light<->dark mix, driven by --p (0..1) */
+  @supports (color: color-mix(in srgb, #fff, #000)){
+    :root, html[data-theme="light"], html[data-theme="dark"]{
+      --track-bg: linear-gradient(180deg,
+        color-mix(in srgb, #faf8f5, #1a1a21 calc(var(--p) * 100%)) 0%,
+        color-mix(in srgb, #eeeae4, #0c0c10 calc(var(--p) * 100%)) 100%);
+      --track-shadow:
+        inset 0 3px 8px color-mix(in srgb, rgba(96,82,64,.16), rgba(0,0,0,.92) calc(var(--p) * 100%)),
+        inset 0 1px 0 color-mix(in srgb, rgba(255,255,255,.9), rgba(255,255,255,.06) calc(var(--p) * 100%)),
+        inset 0 -2px 2px color-mix(in srgb, rgba(255,255,255,.95), rgba(255,255,255,.04) calc(var(--p) * 100%)),
+        0 30px 55px -22px color-mix(in srgb, rgba(96,82,64,.45), rgba(0,0,0,.95) calc(var(--p) * 100%)),
+        0 2px 0 color-mix(in srgb, rgba(255,255,255,.6), rgba(255,255,255,0) calc(var(--p) * 100%));
+      --track-border: color-mix(in srgb, #7f6e5e, #6b6b7b calc(var(--p) * 100%));
+      --thumb-bg: radial-gradient(105% 105% at 42% 38%,
+        color-mix(in srgb, #fffdf9, rgba(108,106,140,.55) calc(var(--p) * 100%)) 0%,
+        color-mix(in srgb, #fdf4e6, rgba(38,38,56,.94) calc(var(--p) * 100%)) 42%,
+        color-mix(in srgb, #f8e2c0, rgba(13,13,20,.98) calc(var(--p) * 100%)) 74%,
+        color-mix(in srgb, #f2d3a2, rgba(13,13,20,.98) calc(var(--p) * 100%)) 100%);
+      --thumb-shadow:
+        0 20px 34px -14px color-mix(in srgb, rgba(92,70,42,.55), rgba(0,0,0,.95) calc(var(--p) * 100%)),
+        0 8px 12px -8px color-mix(in srgb, rgba(92,70,42,.35), rgba(0,0,0,0) calc(var(--p) * 100%)),
+        0 0 24px 4px color-mix(in srgb, rgba(255,166,52,.55), rgba(126,108,255,.42) calc(var(--p) * 100%)),
+        0 0 64px 14px color-mix(in srgb, rgba(255,166,52,.32), rgba(112,96,255,.26) calc(var(--p) * 100%)),
+        inset 0 1px 0 color-mix(in srgb, rgba(255,255,255,.85), rgba(255,255,255,.28) calc(var(--p) * 100%));
+      --rim: radial-gradient(110% 110% at 50% 50%, rgba(255,255,255,0) 52%,
+        color-mix(in srgb, rgba(255,196,110,.3), rgba(180,172,255,.36) calc(var(--p) * 100%)) 100%);
+      --ring-grad: conic-gradient(from 0deg,
+        color-mix(in srgb, rgba(255,186,92,0), rgba(150,138,255,0) calc(var(--p) * 100%)) 0deg,
+        color-mix(in srgb, rgba(255,186,92,0), rgba(166,156,255,.35) calc(var(--p) * 100%)) 120deg,
+        color-mix(in srgb, rgba(255,206,124,.45), rgba(238,234,255,1) calc(var(--p) * 100%)) 210deg,
+        color-mix(in srgb, rgba(255,240,205,1), rgba(196,188,255,.5) calc(var(--p) * 100%)) 285deg,
+        color-mix(in srgb, rgba(255,206,124,.45), rgba(150,138,255,0) calc(var(--p) * 100%)) 335deg,
+        color-mix(in srgb, rgba(255,186,92,0), rgba(150,138,255,0) calc(var(--p) * 100%)) 360deg);
+      --ring-glow: color-mix(in srgb, rgba(255,168,56,.7), rgba(136,120,255,.65) calc(var(--p) * 100%));
+      --vignette: radial-gradient(125% 115% at 50% 42%, rgba(0,0,0,0) calc(38% - 12% * var(--p)),
+        color-mix(in srgb, rgba(0,0,0,.22), rgba(0,0,0,.6) calc(var(--p) * 100%)) 100%);
+      --thumb-in-1: color-mix(in srgb, rgba(255,255,255,0), rgba(255,255,255,.45) calc(var(--p) * 100%));
+      --thumb-in-2: color-mix(in srgb, rgba(255,255,255,.22), rgba(255,255,255,.08) calc(var(--p) * 100%));
+    }
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+    background:#111;
+    color:var(--text);
+    transition:color 340ms ease;
+  }
+
+  .backdrop{
+    position:fixed;
+    inset:0;
+  }
+  .backdrop.light{background:radial-gradient(120% 120% at 50% 42%, #efece6 0%, #d9d4cd 78%);opacity:1}
+  .backdrop.dark{background:radial-gradient(120% 120% at 50% 42%, #121218 0%, #050507 78%);opacity:var(--p)}
+
+  .aura{
+    position:fixed;
+    left:50%;
+    top:50%;
+    width:720px;
+    height:560px;
+    transform:translate(-50%,-50%) scale(calc(.92 + .16 * var(--mid)));
+    filter:blur(12px);
+    pointer-events:none;
+  }
+  .aura.lt{background:var(--aura-l);opacity:calc(.9 * (1 - var(--p)))}
+  .aura.dk{background:var(--aura-d);opacity:calc(.9 * var(--p))}
+
+  .vignette{
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+  }
+  .vignette i{position:absolute;inset:0;display:block}
+  .vignette .lt{
+    background:radial-gradient(125% 115% at 50% 42%, rgba(0,0,0,0) 38%, rgba(0,0,0,.22) 100%);
+    opacity:calc(1 - var(--p));
+  }
+  .vignette .dk{
+    background:radial-gradient(125% 115% at 50% 42%, rgba(0,0,0,0) 26%, rgba(0,0,0,.6) 100%);
+    opacity:var(--p);
+  }
+
+  .grain{
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    opacity:.028;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>");
+    background-size:140px 140px;
+  }
+
+  main{
+    position:relative;
+    height:100%;
+    display:grid;
+    place-items:center;
+    align-content:center;
+    gap:40px;
+    padding:24px;
+  }
+
+  .switch{
+    position:relative;
+    display:block;
+    width:var(--track-w);
+    height:var(--track-h);
+    padding:0;
+    border:0;
+    background:none;
+    cursor:pointer;
+    -webkit-tap-highlight-color:transparent;
+    touch-action:none;
+    outline:none;
+    transition:transform 240ms cubic-bezier(.2,.8,.3,1);
+  }
+  /* keyboard focus: a quiet accent ring with a light gap, legible on both modes */
+  .switch:focus-visible .track{
+    box-shadow:
+      var(--track-shadow),
+      0 0 0 3px rgba(255,255,255,.95),
+      0 0 0 5px var(--ring);
+  }
+  @media (hover:hover){
+    .switch:hover{transform:translateY(-1px)}
+  }
+  /* press: the track tightens a touch and its shadow pulls in; the thumb's own
+     dip and stretch is driven in JS so it can follow the drag */
+  .switch.pressed:not(.dragging) .track,
+  .switch:active:not(.dragging) .track{
+    box-shadow:var(--track-shadow), inset 0 2px 9px rgba(0,0,0,.08);
+  }
+
+  /* a soft bloom that hugs the switch, in the colour of the mode it sits in */
+  .bloom{
+    position:absolute;
+    inset:-34px;
+    border-radius:999px;
+    pointer-events:none;
+    z-index:0;
+    filter:blur(17px);
+  }
+  .bloom i{position:absolute;inset:0;display:block;border-radius:inherit}
+  .bloom .lt{
+    background:radial-gradient(closest-side, rgba(255,178,86,.55), rgba(255,178,86,0) 74%);
+    opacity:calc((1 - var(--p)) * (.38 + .42 * var(--mid)));
+  }
+  .bloom .dk{
+    background:radial-gradient(closest-side, rgba(142,126,255,.6), rgba(142,126,255,0) 74%);
+    opacity:calc(var(--p) * (.52 + .42 * var(--mid)));
+  }
+
+  .track{
+    position:absolute;
+    inset:0;
+    z-index:1;
+    border-radius:calc(var(--track-h) / 2);
+    background:var(--track-bg);
+    box-shadow:var(--track-shadow);
+    border:1px solid var(--track-border);
+    overflow:hidden;
+  }
+
+  .thumb{
+    position:absolute;
+    top:var(--pad);
+    left:var(--pad);
+    width:var(--thumb);
+    height:var(--thumb);
+    border-radius:calc(var(--thumb) * .27);
+    background:var(--thumb-bg);
+    box-shadow:var(--thumb-shadow);
+    z-index:2;
+    will-change:transform;
+    display:grid;
+    place-items:center;
+    transform:translateX(calc(var(--travel) * (1 - var(--p))));
+  }
+
+  .thumb::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    background:var(--rim);
+    pointer-events:none;
+  }
+  .ring{
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    padding:1.6px;
+    background:var(--ring-grad);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite:exclude;
+    filter:drop-shadow(0 0 3px var(--ring-glow));
+    pointer-events:none;
+    z-index:3;
+  }
+  .thumb::before{
+    content:"";
+    position:absolute;
+    inset:1px;
+    border-radius:inherit;
+    box-shadow:inset 0 1px 0 var(--thumb-in-1), inset 0 0 0 1px var(--thumb-in-2);
+    opacity:.5;
+    pointer-events:none;
+    transition:opacity 340ms ease;
+  }
+
+  /* the drag itself repaints every frame, so drop the eased colour transitions while it runs */
+  .switch.dragging .thumb,
+  .switch.dragging .thumb::after,
+  .switch.dragging .thumb::before,
+  .switch.dragging .vignette,
+  .switch.dragging .ring,
+  .switch.dragging .track{transition:none}
+  .switch.pressed .thumb{filter:brightness(1.02)}
+
+  canvas.icon{
+    position:relative;
+    z-index:2;
+    display:block;
+    width:92px;
+    height:92px;
+    pointer-events:none;
+    transform-origin:50% 50%;
+    will-change:transform;
+  }
+
+  .caption{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:12px;
+    transition:color 340ms ease;
+  }
+  .mode{
+    margin:0;
+    font-size:14px;
+    line-height:1.4;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    font-weight:600;
+    color:var(--text);
+    transition:color 340ms ease;
+  }
+  .hint{
+    margin:0;
+    font-size:14px;
+    line-height:1.45;
+    letter-spacing:.04em;
+    color:var(--muted);
+    transition:color 340ms ease;
+  }
+  .hint kbd{
+    font:inherit;
+    padding:2px 6px;
+    border-radius:6px;
+    border:1px solid currentColor;
+  }
+
+  /* a short confirmation that the press landed */
+  .toast{
+    position:fixed;left:50%;bottom:max(26px, env(safe-area-inset-bottom));
+    transform:translate(-50%,10px);
+    margin:0;padding:.55rem 1rem;border-radius:999px;
+    background:#141319;color:#f6f4ff;border:1px solid rgba(255,255,255,.16);
+    font-size:.95rem;font-weight:600;letter-spacing:.01em;white-space:nowrap;
+    box-shadow:0 16px 34px -18px rgba(0,0,0,.75);
+    opacity:0;pointer-events:none;z-index:40;
+    transition:opacity .18s ease, transform .18s ease;
+  }
+  html[data-theme="dark"] .toast{background:#f4f2ff;color:#16151d;border-color:rgba(0,0,0,.14)}
+  .toast[data-show="true"]{opacity:1;transform:translate(-50%,0)}
+  /* ---------- depth: light leaves the switch and washes over the page ---------- */
+  /* one flat gradient per layer, so the per-frame work is transform and opacity only */
+  .sweep,.wave{
+    position:fixed;left:50%;top:50%;
+    pointer-events:none;border-radius:50%;
+    will-change:transform,opacity;
+  }
+  .sweep{
+    width:74vmax;height:74vmax;margin:-37vmax 0 0 -37vmax;
+    background:radial-gradient(closest-side, rgba(255,244,226,.5), rgba(255,244,226,0) 74%);
+    transform:translate3d(calc(var(--p) * 130px - 65px), calc(var(--p) * -40px + 20px), 0) scale(calc(.66 + .62 * var(--p)));
+    opacity:calc(var(--mid) * .5);
+  }
+  .wave{
+    width:58vmax;height:58vmax;margin:-29vmax 0 0 -29vmax;
+    background:radial-gradient(closest-side, rgba(255,255,255,0) 34%, rgba(255,246,232,.42) 54%, rgba(255,255,255,0) 88%);
+    transform:scale(calc(.3 + 1.15 * var(--p)));
+    opacity:calc(var(--mid) * .62);
+  }
+
+  /* ---------- v8 dark-mode-visual-2026-12-15: a coloured track and a lit switch ---------- */
+  .track .tint{
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    pointer-events:none;
+    z-index:0;
+    opacity:var(--p);
+    background:
+      radial-gradient(120% 160% at 78% 6%, rgba(142,112,255,.66) 0%, rgba(142,112,255,0) 60%),
+      radial-gradient(115% 140% at 18% 94%, rgba(56,120,255,.44) 0%, rgba(56,120,255,0) 64%),
+      linear-gradient(135deg, #2c2358 0%, #1b1640 34%, #100d24 68%, #0a0916 100%);
+  }
+  .float{
+    position:absolute;
+    inset:0;
+    border-radius:999px;
+    pointer-events:none;
+    z-index:0;
+    opacity:var(--p);
+    box-shadow:
+      0 30px 46px -14px rgba(0,0,0,.95),
+      0 10px 20px -8px rgba(0,0,0,.75),
+      0 0 26px 3px rgba(126,108,255,.26),
+      0 0 86px 26px rgba(112,96,255,.15);
+  }
+
+  /* ---------- a few quiet stars, only in the dark ---------- */
+  .stars{position:fixed;inset:0;pointer-events:none;opacity:calc(var(--p) * .92)}
+  .stars i{position:absolute;inset:-4%;display:block;background-repeat:repeat;will-change:transform,opacity}
+  .stars .s1{
+    background-size:430px 430px;
+    background-image:
+      radial-gradient(1.7px 1.7px at 14% 24%, rgba(255,255,255,.95), rgba(255,255,255,0) 100%),
+      radial-gradient(1.3px 1.3px at 62% 12%, rgba(214,224,255,.85), rgba(214,224,255,0) 100%),
+      radial-gradient(1.1px 1.1px at 38% 71%, rgba(255,255,255,.8), rgba(255,255,255,0) 100%),
+      radial-gradient(1.5px 1.5px at 83% 58%, rgba(226,220,255,.9), rgba(226,220,255,0) 100%),
+      radial-gradient(1px 1px at 8% 88%, rgba(255,255,255,.7), rgba(255,255,255,0) 100%);
+    animation:starDrift 140s ease-in-out infinite alternate, starTwinkle 7.5s ease-in-out infinite alternate;
+  }
+  .stars .s2{
+    background-size:610px 610px;opacity:.62;
+    background-image:
+      radial-gradient(1.4px 1.4px at 26% 66%, rgba(255,255,255,.9), rgba(255,255,255,0) 100%),
+      radial-gradient(1.1px 1.1px at 78% 31%, rgba(205,216,255,.8), rgba(205,216,255,0) 100%),
+      radial-gradient(1.6px 1.6px at 52% 92%, rgba(255,255,255,.85), rgba(255,255,255,0) 100%),
+      radial-gradient(1px 1px at 91% 74%, rgba(255,255,255,.65), rgba(255,255,255,0) 100%);
+    animation:starDrift 210s ease-in-out infinite alternate, starTwinkle 11s ease-in-out infinite alternate;
+  }
+  @keyframes starDrift{from{transform:translate3d(0,0,0)}to{transform:translate3d(-20px,11px,0)}}
+  @keyframes starTwinkle{from{opacity:.4}to{opacity:1}}
+
+  /* ---------- the thumb's cast shadow and the icon's own light ---------- */
+  .cast{
+    position:absolute;z-index:1;left:var(--pad);top:var(--pad);
+    width:var(--thumb);height:var(--thumb);border-radius:50%;
+    background:radial-gradient(closest-side, rgba(0,0,0,.5), rgba(0,0,0,0) 70%);
+    transform:translateX(calc(var(--travel) * (1 - var(--p))))
+      translateY(calc(var(--thumb) * .26 + var(--lift) * 16px))
+      scale(calc(1 + var(--lift) * .14), calc(.74 - var(--lift) * .14));
+    opacity:calc((.34 + .18 * var(--p)) * (1 + var(--lift) * .9));
+    pointer-events:none;
+  }
+  .halo{position:absolute;inset:-16%;border-radius:50%;pointer-events:none}
+  .halo i{position:absolute;inset:0;display:block;border-radius:50%}
+  .halo .lt{
+    background:radial-gradient(closest-side, rgba(255,196,110,.6), rgba(255,196,110,0) 72%);
+    opacity:calc((1 - var(--p)) * (.3 + .3 * var(--mid)));
+  }
+  .halo .dk{
+    background:radial-gradient(closest-side, rgba(150,134,255,.66), rgba(150,134,255,0) 72%);
+    opacity:calc(var(--p) * (.62 + .3 * var(--mid)));
+  }
+
+  @media (max-width:520px){
+    :root{--track-w:268px; --track-h:140px; --pad:8px}
+    canvas.icon{width:74px;height:74px}
+    .aura{width:380px;height:300px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{
+      transition:none !important;
+      animation:none !important;
+    }
+    .switch.pressed:not(.dragging) .track,
+    .switch:active:not(.dragging) .track{transform:none !important}
+  }
+</style>
+<script>
+/* set the theme and the blend position before the first paint */
+(function(){
+  try{
+    var saved = localStorage.getItem('dark-mode-toggle');
+    var dark = saved === 'dark' || (saved !== 'light' &&
+      !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches));
+    var root = document.documentElement;
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    root.style.setProperty('--p', dark ? '1' : '0');
+  }catch(e){}
+})();
+</script>
+</head>
+<body>
+  <div class="backdrop light" aria-hidden="true"></div>
+  <div class="backdrop dark" aria-hidden="true"></div>
+  <div class="aura lt" aria-hidden="true"></div>
+  <div class="aura dk" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"><i class="lt"></i><i class="dk"></i></div>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="stars" aria-hidden="true"><i class="s1"></i><i class="s2"></i></div>
+  <div class="sweep" aria-hidden="true"></div>
+  <div class="wave" aria-hidden="true"></div>
+
+  <main>
+    <button class="switch" id="switch" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+      <span class="bloom" aria-hidden="true"><i class="lt"></i><i class="dk"></i></span>
+      <span class="float" aria-hidden="true"></span>
+        <span class="track">
+        <span class="tint" aria-hidden="true"></span>
+        <span class="cast"></span>
+        <span class="thumb">
+          <span class="halo"><i class="lt"></i><i class="dk"></i></span>
+          <canvas class="icon" id="icon"></canvas>
+          <span class="ring"></span>
+        </span>
+      </span>
+    </button>
+
+    <div class="caption">
+      <p class="mode" id="mode">Light mode</p>
+      <p class="hint">Click, or drag the switch &middot; <kbd>Space</kbd></p>
+    </div>
+
+    <p class="toast" id="mode-toast" role="status" aria-live="polite" aria-atomic="true" data-show="false"></p>
+  </main>
+
+<script>
+(() => {
+  const N = 13;                 // pixel grid per side
+  const STORE_KEY = 'dark-mode-toggle';
+  const root = document.documentElement;
+  const sw = document.getElementById('switch');
+  const thumb = sw.querySelector('.thumb');
+  const trackEl = sw.querySelector('.track');
+  const canvas = document.getElementById('icon');
+  const ctx = canvas.getContext('2d');
+  const glowCanvas = document.createElement('canvas');
+  const gctx = glowCanvas.getContext('2d');
+  const modeLabel = document.getElementById('mode');
+  const toast = document.getElementById('mode-toast');
+  let toastTimer = 0;
+  function showToast(text) {
+    if (!toast) return;
+    toast.textContent = text;
+    toast.setAttribute('data-show', 'true');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.setAttribute('data-show', 'false'), 1100);
+  }
+
+  const reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let reduced = !!(reduceMQ && reduceMQ.matches);
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let cell = 0, size = 0, travelPx = 0;
+
+  /* ---------- colours: read once, mixed in JS (no getComputedStyle per frame) ---------- */
+
+  const cs0 = getComputedStyle(root);
+  const hex = (s) => {
+    const v = s.trim().replace('#', '');
+    const n = parseInt(v.length === 3 ? v.replace(/./g, '$&$&') : v, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  const ICON_L = hex(cs0.getPropertyValue('--icon-l') || '#2a2520');
+  const ICON_D = hex(cs0.getPropertyValue('--icon-d') || '#f4f3ff');
+  const GLOW_L = (cs0.getPropertyValue('--glow-l') || '255,168,56').split(',').map(Number);
+  const GLOW_D = (cs0.getPropertyValue('--glow-d') || '136,120,255').split(',').map(Number);
+
+  const mix = (a, b, t) => 'rgb(' +
+    Math.round(a[0] + (b[0] - a[0]) * t) + ',' +
+    Math.round(a[1] + (b[1] - a[1]) * t) + ',' +
+    Math.round(a[2] + (b[2] - a[2]) * t) + ')';
+
+  /* ---------- pixel patterns ---------- */
+
+  const idx = (x, y) => y * N + x;
+
+  function fromArt(rows) {
+    const p = new Uint8Array(N * N);
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        if (rows[y] && rows[y][x] === '#') p[idx(x, y)] = 1;
+      }
+    }
+    return p;
+  }
+
+  const SUN_ART = [
+    '.............',
+    '......#......',
+    '.............',
+    '...#.###.#...',
+    '....#####....',
+    '...#######...',
+    '.#.#######.#.',
+    '...#######...',
+    '....#####....',
+    '...#.###.#...',
+    '.............',
+    '......#......',
+    '.............'
+  ];
+
+  function sunPattern() { return fromArt(SUN_ART); }
+
+  function moonPattern() {
+    const p = new Uint8Array(N * N);
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const outer = Math.hypot(x - 5.8, y - 6.3) <= 5.4;
+        const bite = Math.hypot(x - 9.0, y - 5.2) <= 4.8;
+        if (outer && !bite) p[idx(x, y)] = 1;
+      }
+    }
+    p[idx(10, 1)] = 1;
+    p[idx(11, 3)] = 1;
+    return p;
+  }
+
+  const SUN = sunPattern();
+  const MOON = moonPattern();
+
+  /* ---------- scatter targets ---------- */
+
+  const SCATTER = [];
+  for (let i = 0; i < N * N; i++) {
+    const cx = i % N, cy = (i / N) | 0;
+    const ang = (i * 2.399963) % (Math.PI * 2);
+    const rad = 1.6 + ((i * 7) % 11) / 11 * 4.2;
+    SCATTER.push({ x: cx + Math.cos(ang) * rad, y: cy + Math.sin(ang) * rad });
+  }
+
+  /* ---------- sun -> moon pairing ----------
+     every sun pixel is matched to a moon cell, so the icon slides from one shape
+     into the other instead of scattering into dust and reassembling */
+  const MATCH = new Int32Array(N * N).fill(-1);
+  const RMATCH = new Int32Array(N * N).fill(-1);
+  (function pair() {
+    const suns = [], moons = [];
+    for (let i = 0; i < N * N; i++) {
+      if (SUN[i] && !MOON[i]) suns.push(i);
+      if (MOON[i] && !SUN[i]) moons.push(i);
+    }
+    const used = new Set();
+    for (const m of moons) {
+      let best = -1, bd = Infinity;
+      for (const s of suns) {
+        if (used.has(s)) continue;
+        const d = Math.hypot((s % N) - (m % N), ((s / N) | 0) - ((m / N) | 0));
+        if (d < bd) { bd = d; best = s; }
+      }
+      if (best >= 0) { used.add(best); MATCH[best] = m; RMATCH[m] = best; }
+    }
+  })();
+
+  /* ---------- state ---------- */
+
+  let dark = null;        // last theme actually painted
+  let p = 0;              // 0 = light, 1 = dark, continuous
+  let pTarget = 0;
+  let vel = 0;            // spring velocity, in p per second
+  let animating = false, rafId = 0, lastT = 0, springT = 0;
+  let pxOverride = null;
+  let squash = 0;         // current deformation of the button, -0.03 .. +0.055
+  let squashTarget = 0;
+  let lastPc = 0;         // last clamped blend position, for crossover detection
+  let pulseT = 0;         // start of the one halo pulse, 0 = none running
+  let lift = 0;           // smoothed travel speed, 0..1, feeds the cast shadow
+  let lastRenderT = 0, lastPc0 = 0;
+  let press = 0;          // the button's own press scale offset, driven by a spring
+  let pressVel = 0, pressTarget = 0;
+
+  const SETTLE_MS = 700;  // every spring run is finished inside this
+  const PULSE_MS = 560;   // one soft halo pulse after the crossover
+  const SPRING_K = 240;   // a touch underdamped, so the release settles with a small overshoot
+  const SPRING_C = 24;
+  const PRESS_K = 470;    // the press itself: stiffer, lightly damped, springs back
+  const PRESS_C = 23;
+  const PRESS_IN = -0.026;
+
+  const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+  const ease = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+  const smoothstep = (e0, e1, v) => {
+    const t = clamp01((v - e0) / (e1 - e0));
+    return t * t * (3 - 2 * t);
+  };
+  const rgbOf = c => 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+
+  const SUN_COLOR = rgbOf(ICON_L);   // the sun keeps the light-mode ink while it dissolves
+  const MOON_COLOR = rgbOf(ICON_D);  // the moon forms in the dark-mode ink
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    if (c.roundRect) { c.roundRect(x, y, w, h, r); return; }
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  /* positions of every live pixel for the current blend position,
+     grouped by which ink it is drawn in */
+  function points(pc) {
+    const sun = [], moon = [], core = [];
+    const e = ease(pc);
+    const sunFade = 1 - smoothstep(0.48, 0.94, pc);
+    const moonIn = smoothstep(0.06, 0.52, pc);
+    for (let i = 0; i < N * N; i++) {
+      const cx = i % N, cy = (i / N) | 0;
+      const isSun = !!SUN[i], isMoon = !!MOON[i];
+      if (!isSun && !isMoon) continue;
+      if (isSun && isMoon) {
+        core.push((cx + 0.5) * cell, (cy + 0.5) * cell, 1);
+        continue;
+      }
+      if (isSun) {
+        const m = MATCH[i];
+        let x = cx, y = cy, a;
+        if (m >= 0) {
+          x = lerp(cx, m % N, e);
+          y = lerp(cy, (m / N) | 0, e);
+          a = sunFade;
+        } else {
+          a = 1 - ease(clamp01(pc / 0.7));
+        }
+        if (a > 0.02) sun.push((x + 0.5) * cell, (y + 0.5) * cell, a);
+      } else {
+        const sm = RMATCH[i];
+        let x = cx, y = cy, a;
+        if (sm >= 0) {
+          x = lerp(sm % N, cx, e);
+          y = lerp((sm / N) | 0, cy, e);
+          a = moonIn;
+        } else {
+          a = ease(clamp01((pc - 0.22) / 0.62));
+        }
+        if (a > 0.02) moon.push((x + 0.5) * cell, (y + 0.5) * cell, a);
+      }
+    }
+    return [sun, moon, core];
+  }
+
+  function paint(pc, now) {
+    const [sun, moon, core] = points(pc);
+    const r = cell * 0.1;
+
+    // the few pixels both icons share stay put; their ink crosses over once the thumb
+    // has gone dark, so the core never sits at the same brightness as the thumb
+    const coreColor = mix(ICON_L, ICON_D, smoothstep(0.55, 0.75, pc));
+
+    ctx.clearRect(0, 0, size, size);
+    const groups = [[sun, SUN_COLOR], [moon, MOON_COLOR], [core, coreColor]];
+    for (const [pts, color] of groups) {
+      if (!pts.length) continue;
+      ctx.fillStyle = color;
+      for (let i = 0; i < pts.length; i += 3) {
+        ctx.globalAlpha = pts[i + 2];
+        roundRect(ctx, pts[i] - cell * 0.4, pts[i + 1] - cell * 0.4, cell * 0.8, cell * 0.8, r);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // glow: one blurred composite of the same pixels, instead of a shadowBlur per pixel.
+    // the halo colour runs the whole way from amber to violet and eases off mid-drag,
+    // then a single soft pulse rides on top of it the moment the switch passes the middle
+    let ga = 0.62 * pc * (0.5 + 0.5 * Math.abs(2 * pc - 1));
+    if (pulseT) {
+      const u = (now - pulseT) / PULSE_MS;
+      if (u >= 0 && u < 1) ga *= 1 + 0.8 * Math.pow(Math.sin(Math.PI * u), 1.4);
+    }
+    if (ga > 0.01) {
+      gctx.clearRect(0, 0, size, size);
+      gctx.fillStyle = mix(GLOW_L, GLOW_D, pc);
+      for (const pts of [sun, moon, core]) {
+        for (let i = 0; i < pts.length; i += 3) {
+          gctx.globalAlpha = pts[i + 2];
+          roundRect(gctx, pts[i] - cell * 0.4, pts[i + 1] - cell * 0.4, cell * 0.8, cell * 0.8, r);
+          gctx.fill();
+        }
+      }
+      gctx.globalAlpha = 1;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = ga;
+      ctx.filter = 'blur(' + (cell * 1.1).toFixed(2) + 'px)';
+      ctx.drawImage(glowCanvas, 0, 0, size, size);
+      ctx.restore();
+    }
+  }
+
+  function render(now) {
+    const pc = clamp01(p);
+    root.style.setProperty('--p', pc.toFixed(4));
+    // a parabola peaking mid-crossing: the light wash only lives while the switch travels
+    root.style.setProperty('--mid', (4 * pc * (1 - pc)).toFixed(4));
+    // travel speed, smoothed, so the cast shadow widens and drops as the thumb moves
+    const raw = lastRenderT ? Math.abs(pc - lastPc0) / Math.max(1, now - lastRenderT) * 320 : 0;
+    const moving = animating || pxOverride !== null || press !== pressTarget || pressVel !== 0;
+    const liftTarget = moving ? Math.min(1, raw) : 0;
+    lift += (liftTarget - lift) * 0.34;
+    lastRenderT = now; lastPc0 = pc;
+    root.style.setProperty('--lift', lift.toFixed(3));
+    trackEl.style.transform = 'scale(' + (1 + press).toFixed(4) + ')';
+
+    // the button deforms: it dips on press and stretches along the drag, then the
+    // spring lets it settle back. The pixel icon counter-scales, so the grid keeps
+    // its exact size and never gets resampled.
+    const sq = squash;
+    const sx = 1 + (sq > 0 ? sq * 0.9 : sq * 0.8);
+    const sy = 1 - (sq > 0 ? sq * 0.9 : sq * 0.6);
+    const x = pxOverride === null ? (1 - p) * travelPx : pxOverride;
+    // with no deformation the thumb keeps a plain translate, so a resting button
+    // rasterises exactly as it did before
+    const shaped = Math.abs(sx - 1) > 0.0004 || Math.abs(sy - 1) > 0.0004;
+    thumb.style.transform = 'translateX(' + x.toFixed(2) + 'px)' +
+      (shaped ? ' scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')' : '');
+    canvas.style.transform = shaped
+      ? 'scale(' + (1 / sx).toFixed(4) + ',' + (1 / sy).toFixed(4) + ')'
+      : '';
+
+    const isDark = pc > 0.5;
+    if (isDark !== dark) {
+      const firstPaint = dark === null;
+      dark = isDark;
+      root.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      sw.setAttribute('aria-checked', String(isDark));
+      modeLabel.textContent = isDark ? 'Dark mode' : 'Light mode';
+      if (!firstPaint) showToast(isDark ? 'وضع داكن · Dark mode' : 'وضع فاتح · Light mode');
+    }
+
+    // the halo pulses once each time the blend crosses the middle
+    if (!reduced && (lastPc < 0.5) !== (pc < 0.5) && (!pulseT || now - pulseT > PULSE_MS * 0.55)) pulseT = now;
+    lastPc = pc;
+
+    paint(pc, now);
+  }
+
+  /* one animation loop for the whole page: retargeting never starts a second one */
+  function ensureLoop() {
+    if (rafId) return;
+    lastT = performance.now();
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function stepSpring(dt) {
+    let left = dt;
+    while (left > 0.001) {
+      const h = Math.min(left, 8) / 1000;
+      left -= Math.min(left, 8);
+      vel += (-SPRING_K * (p - pTarget) - SPRING_C * vel) * h;
+      p += vel * h;
+    }
+    if ((Math.abs(p - pTarget) < 0.0012 && Math.abs(vel) < 0.02) ||
+        performance.now() - springT > SETTLE_MS) {
+      p = pTarget;
+      vel = 0;
+      animating = false;
+      return false;
+    }
+    return true;
+  }
+
+  function frame(now) {
+    rafId = 0;
+    const dt = Math.min(48, now - lastT) || 16;
+    lastT = now;
+
+    if (animating) stepSpring(dt);
+
+    const kq = 1 - Math.pow(0.0009, dt / 1000);
+    const squashDone = Math.abs(squashTarget - squash) <= 0.0005;
+    squash = reduced || squashDone ? squashTarget : squash + (squashTarget - squash) * kq;
+
+    // the press is its own little spring, so the button comes back with a light bounce
+    if (reduced) { press = pressTarget; pressVel = 0; }
+    else {
+      let left = dt;
+      while (left > 0.001) {
+        const h = Math.min(left, 8) / 1000;
+        left -= Math.min(left, 8);
+        pressVel += (-PRESS_K * (press - pressTarget) - PRESS_C * pressVel) * h;
+        press += pressVel * h;
+      }
+      if (Math.abs(press - pressTarget) < 0.0004 && Math.abs(pressVel) < 0.02) { press = pressTarget; pressVel = 0; }
+    }
+    const pressActive = press !== pressTarget || pressVel !== 0;
+
+    render(now);
+
+    const pulsing = pulseT && now - pulseT < PULSE_MS;
+    if (animating || pulsing || !squashDone || pressActive || lift > 0.004 || pxOverride !== null) ensureLoop();
+  }
+
+  function animateTo(target, instant, v0) {
+    pTarget = target;
+    if (instant || reduced) {
+      animating = false;
+      vel = 0;
+      p = target;
+      squash = 0;
+      squashTarget = 0;
+      press = 0;
+      pressVel = 0;
+      pressTarget = 0;
+      lastPc = clamp01(p);
+      render(performance.now());
+      return;
+    }
+    if (typeof v0 === 'number') vel = v0;
+    if (!animating) animating = true;
+    springT = performance.now();
+    ensureLoop();
+  }
+
+  function persist(v) {
+    try { localStorage.setItem(STORE_KEY, v > 0.5 ? 'dark' : 'light'); } catch (e) {}
+  }
+
+  /* ---------- sizing ---------- */
+
+  function readTravel() {
+    const cs = getComputedStyle(root);
+    const w = parseFloat(cs.getPropertyValue('--track-w'));
+    const h = parseFloat(cs.getPropertyValue('--track-h'));
+    const pad = parseFloat(cs.getPropertyValue('--pad'));
+    return w - (h - pad * 2) - pad * 2;
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = thumb.getBoundingClientRect();
+    size = Math.round(rect.width * 0.62);
+    cell = size / N;
+    [canvas, glowCanvas].forEach((c) => {
+      c.width = Math.round(size * dpr);
+      c.height = Math.round(size * dpr);
+    });
+    canvas.style.width = size + 'px';
+    canvas.style.height = size + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    travelPx = readTravel();
+    render(performance.now());
+  }
+
+  /* ---------- drag ---------- */
+
+  let drag = null;
+
+  sw.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    sw.setPointerCapture(e.pointerId);
+    animating = false;          // take over from any running animation, same loop
+    vel = 0;
+    pTarget = p;
+    const t = travelPx;
+    const base = (1 - p) * t;
+    drag = {
+      id: e.pointerId, startX: e.clientX, base: base, moved: 0, offset: base,
+      lastX: e.clientX, lastT: performance.now(), v: 0
+    };
+    sw.classList.add('dragging', 'pressed');
+    squashTarget = reduced ? 0 : -0.03;   // the press dips in before the drag stretches it
+    pressTarget = PRESS_IN;
+    ensureLoop();
+  });
+
+  sw.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const t = travelPx;
+    const now = performance.now();
+    const dx = e.clientX - drag.startX;
+    drag.moved = Math.max(drag.moved, Math.abs(dx));
+    let off = drag.base + dx;
+    // rubber band beyond the ends
+    if (off < 0) off = off * 0.28;
+    if (off > t) off = t + (off - t) * 0.28;
+    drag.offset = off;
+    pxOverride = off;
+    p = clamp01(1 - off / t);
+    pTarget = p;
+
+    // how fast the hand is moving decides how far the button stretches
+    const dt = Math.max(1, now - drag.lastT);
+    const inst = Math.abs((e.clientX - drag.lastX) / dt);
+    drag.v = drag.v * 0.72 + inst * 0.28;
+    drag.lastX = e.clientX;
+    drag.lastT = now;
+    squashTarget = reduced ? 0 : Math.min(0.055, 0.012 + drag.v * 0.032);
+
+    ensureLoop();
+  });
+
+  const endDrag = (e) => {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    const t = travelPx;
+    const snapDark = drag.offset < t / 2;
+    const wasDrag = drag.moved > 6;
+    const idle = performance.now() - drag.lastT;
+    const throwV = idle > 90 ? 0 : drag.v;
+    drag = null;
+    pxOverride = null;
+    sw.classList.remove('dragging', 'pressed');
+    squashTarget = 0;
+    pressTarget = 0;
+    const target = wasDrag ? (snapDark ? 1 : 0) : ((p >= 0.5) ? 0 : 1);
+    persist(target);
+    // the hand's speed carries into the spring, so a flick keeps its momentum
+    const dir = Math.sign(target - p) || 1;
+    animateTo(target, false, wasDrag ? Math.max(-5, Math.min(5, throwV * dir)) : 0);
+  };
+
+  sw.addEventListener('pointerup', endDrag);
+  sw.addEventListener('pointercancel', endDrag);
+  sw.addEventListener('lostpointercapture', endDrag);
+
+  sw.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      const target = p >= 0.5 ? 0 : 1;
+      persist(target);
+      pressTarget = PRESS_IN;
+      sw.classList.add('pressed');
+      setTimeout(() => { sw.classList.remove('pressed'); pressTarget = 0; ensureLoop(); }, 90);
+      animateTo(target);
+    }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); persist(0); animateTo(0); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); persist(1); animateTo(1); }
+  });
+
+  if (reduceMQ) {
+    const onReduce = (ev) => {
+      reduced = ev.matches;
+      if (reduced) {
+        animating = false;
+        vel = 0;
+        p = pTarget;
+        squash = 0;
+        squashTarget = 0;
+        render(performance.now());
+      }
+    };
+    if (reduceMQ.addEventListener) reduceMQ.addEventListener('change', onReduce);
+    else if (reduceMQ.addListener) reduceMQ.addListener(onReduce);
+  }
+
+  /* ---------- boot ---------- */
+
+  let initial = 0;
+  try {
+    const saved = localStorage.getItem(STORE_KEY);
+    if (saved === 'dark') initial = 1;
+    else if (saved === 'light') initial = 0;
+    else initial = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 1 : 0;
+  } catch (e) {
+    initial = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 1 : 0;
+  }
+
+  const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  if (mq) {
+    const onSystem = (ev) => {
+      let saved = null;
+      try { saved = localStorage.getItem(STORE_KEY); } catch (e) {}
+      if (!saved) animateTo(ev.matches ? 1 : 0);
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onSystem);
+    else if (mq.addListener) mq.addListener(onSystem);
+  }
+
+  window.addEventListener('resize', resize);
+  requestAnimationFrame(() => {
+    resize();
+    animateTo(initial, true);
+  });
+  window.addEventListener('load', resize);
+})();
+</script>
+</body>
+</html>
