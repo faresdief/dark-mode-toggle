@@ -275,6 +275,7 @@
     border-radius:calc(var(--thumb) * .27);
     background:var(--thumb-bg);
     box-shadow:var(--thumb-shadow);
+    z-index:2;
     will-change:transform;
     display:grid;
     place-items:center;
@@ -399,6 +400,33 @@
     opacity:calc(var(--mid) * .62);
   }
 
+  /* ---------- v8 dark-mode-visual-2026-12-15: a coloured track and a lit switch ---------- */
+  .track .tint{
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    pointer-events:none;
+    z-index:0;
+    opacity:var(--p);
+    background:
+      radial-gradient(120% 160% at 78% 6%, rgba(142,112,255,.66) 0%, rgba(142,112,255,0) 60%),
+      radial-gradient(115% 140% at 18% 94%, rgba(56,120,255,.44) 0%, rgba(56,120,255,0) 64%),
+      linear-gradient(135deg, #2c2358 0%, #1b1640 34%, #100d24 68%, #0a0916 100%);
+  }
+  .float{
+    position:absolute;
+    inset:0;
+    border-radius:999px;
+    pointer-events:none;
+    z-index:0;
+    opacity:var(--p);
+    box-shadow:
+      0 30px 46px -14px rgba(0,0,0,.95),
+      0 10px 20px -8px rgba(0,0,0,.75),
+      0 0 26px 3px rgba(126,108,255,.26),
+      0 0 86px 26px rgba(112,96,255,.15);
+  }
+
   /* ---------- a few quiet stars, only in the dark ---------- */
   .stars{position:fixed;inset:0;pointer-events:none;opacity:calc(var(--p) * .92)}
   .stars i{position:absolute;inset:-4%;display:block;background-repeat:repeat;will-change:transform,opacity}
@@ -426,7 +454,7 @@
 
   /* ---------- the thumb's cast shadow and the icon's own light ---------- */
   .cast{
-    position:absolute;left:var(--pad);top:var(--pad);
+    position:absolute;z-index:1;left:var(--pad);top:var(--pad);
     width:var(--thumb);height:var(--thumb);border-radius:50%;
     background:radial-gradient(closest-side, rgba(0,0,0,.5), rgba(0,0,0,0) 70%);
     transform:translateX(calc(var(--travel) * (1 - var(--p))))
@@ -488,7 +516,9 @@
   <main>
     <button class="switch" id="switch" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
       <span class="bloom" aria-hidden="true"><i class="lt"></i><i class="dk"></i></span>
+      <span class="float" aria-hidden="true"></span>
         <span class="track">
+        <span class="tint" aria-hidden="true"></span>
         <span class="cast"></span>
         <span class="thumb">
           <span class="halo"><i class="lt"></i><i class="dk"></i></span>
